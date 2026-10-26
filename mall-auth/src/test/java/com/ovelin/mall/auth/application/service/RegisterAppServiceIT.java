@@ -18,7 +18,11 @@ import com.ovelin.mall.common.exception.global.InvalidArgumentException;
 import com.ovelin.mall.common.sharding.core.ov.ShardedId;
 import com.ovelin.mall.user.api.UserApi;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,6 +33,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DisplayName("注册应用服务集成测试")
 class RegisterAppServiceIT extends AuthIntegrationTestSupport {
 
     private static final IdentityIdentifier PHONE = PhoneIdentifier.from("13800138000");
@@ -58,6 +65,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     // ---------- 成功路径 ----------
 
     @Test
+    @Order(1)
+    @DisplayName("用户名注册后持久化账号、密码、用户和身份索引")
     void register_username_persists_all_aggregates() {
         registerAppService.register(cmd("username", "alice", "Passw0rd!", null, "WEB", false, null));
 
@@ -77,6 +86,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(2)
+    @DisplayName("邮箱注册无需密码但会创建身份")
     void register_email_without_password_creates_identity() {
         // 邮箱注册必须带验证码（verifier 在 BeforeEach 里被 stub 成通过）
         registerAppService.register(cmd("email", "bob@example.com", null, null, "WEB", false, "123456"));
@@ -87,6 +98,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(3)
+    @DisplayName("手机号注册启用多因素认证后持久化启用状态的短信因子")
     void register_phone_with_mfa_inserts_identity_and_enabled_factor() {
         registerAppService.register(cmd("phone", "13800138000", null, null, "SMS", true, "123456"));
 
@@ -105,6 +118,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     // ---------- 回滚：本次的重点 ----------
 
     @Test
+    @Order(4)
+    @DisplayName("创建用户失败时回滚账号和密码")
     void create_user_failure_rolls_back_account_and_password() {
         doThrow(new IllegalStateException("user module down"))
                 .when(userApi).createUser(anyLong(), anyString(), anyString());
@@ -119,6 +134,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
 
     /** 用户名不支持 MFA，所以要覆盖"因子行也一起回滚"必须用手机号 */
     @Test
+    @Order(5)
+    @DisplayName("创建用户失败时回滚账号、身份和二次验证因子")
     void create_user_failure_rolls_back_account_identity_and_factor() {
         doThrow(new IllegalStateException("user module down"))
                 .when(userApi).createUser(anyLong(), anyString(), anyString());
@@ -132,6 +149,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(6)
+    @DisplayName("保存密码失败时回滚账号并跳过用户创建")
     void password_save_failure_rolls_back_account_and_skips_user_creation() {
         doThrow(new IllegalStateException("password table error"))
                 .when(userPasswordRepository).add(any());
@@ -145,6 +164,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(7)
+    @DisplayName("注册失败后可使用相同身份标识重试")
     void failed_registration_can_be_retried_with_same_identifier() {
         doThrow(new IllegalStateException("boom"))
                 .doCallRealMethod()
@@ -165,6 +186,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     // ---------- 重复注册 ----------
 
     @Test
+    @Order(8)
+    @DisplayName("重复注册相同身份标识时拒绝且保留首次注册数据")
     void duplicate_identifier_is_rejected_and_first_registration_is_intact() {
         registerAppService.register(cmd("username", "alice", "Passw0rd!", null, "WEB", false, null));
 
@@ -182,6 +205,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     // ---------- 前置校验：失败时不消耗验证码、不消耗 id、不留任何痕迹 ----------
 
     @Test
+    @Order(9)
+    @DisplayName("验证码错误时不持久化数据、不留下身份占位且不分配 ID")
     void wrong_code_leaves_no_trace_including_lookup_placeholder() {
         when(verificationCodeVerifier.verify(any(), anyString())).thenReturn(false);
 
@@ -195,6 +220,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(10)
+    @DisplayName("缺少验证码时拒绝注册且不调用验证码服务或分配 ID")
     void missing_code_is_rejected_without_calling_verifier_or_generating_ids() {
         assertThatThrownBy(() ->
                 registerAppService.register(cmd("phone", "13800138000", null, null, "SMS", false, null)))
@@ -206,6 +233,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(11)
+    @DisplayName("用户名启用多因素认证时拒绝注册且不持久化数据")
     void username_with_mfa_is_rejected_and_persists_nothing() {
         assertThatThrownBy(() ->
                 registerAppService.register(cmd("username", "alice", "Passw0rd!", null, "WEB", true, null)))
@@ -217,6 +246,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(12)
+    @DisplayName("缺少密码时拒绝注册且不持久化数据")
     void missing_password_is_rejected_and_persists_nothing() {
         assertThatThrownBy(() ->
                 registerAppService.register(cmd("username", "alice", null, null, "WEB", false, null)))
@@ -228,6 +259,8 @@ class RegisterAppServiceIT extends AuthIntegrationTestSupport {
     }
 
     @Test
+    @Order(13)
+    @DisplayName("密码为空白时拒绝注册且不持久化数据")
     void blank_password_is_rejected_and_persists_nothing() {
         assertThatThrownBy(() ->
                 registerAppService.register(cmd("username", "alice", "   ", null, "WEB", false, null)))

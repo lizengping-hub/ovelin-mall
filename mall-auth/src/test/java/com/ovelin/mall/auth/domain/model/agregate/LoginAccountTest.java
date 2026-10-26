@@ -15,14 +15,22 @@ import com.ovelin.mall.common.exception.global.InvalidArgumentException;
 import com.ovelin.mall.common.exception.global.InvalidStatusException;
 import com.ovelin.mall.common.sharding.core.ov.ShardedId;
 
+import org.junit.jupiter.api.ClassOrderer;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestClassOrder;
+import org.junit.jupiter.api.TestMethodOrder;
 
 import java.time.Instant;
 
 import static com.ovelin.mall.common.sharding.core.ov.ShardedId.of;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@TestClassOrder(ClassOrderer.OrderAnnotation.class)
 class LoginAccountTest {
 
     private static final Instant NOW = Instant.parse("2026-10-14T00:00:00Z");
@@ -52,9 +60,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(1)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("账号注册")
     class Open {
 
         @Test
+        @Order(1)
+        @DisplayName("注册账号并记录首个身份为新增")
         void createsAccountWithFirstIdentityAsAddedChange() {
             LoginAccount account = LoginAccount.open(USER, USERNAME_ID, USERNAME_IDENTITY_IDENTIFIER);
 
@@ -74,6 +87,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("拒绝绑定到不同分片的身份")
         void rejectsIdentityOnDifferentShard() {
             assertThatThrownBy(() -> LoginAccount.open(USER, OTHER_SHARD, USERNAME_IDENTITY_IDENTIFIER))
                     .isInstanceOf(InvalidArgumentException.class);
@@ -81,9 +96,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(2)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("绑定登录身份")
     class BindIdentity {
 
         @Test
+        @Order(1)
+        @DisplayName("添加身份并记录新增变更")
         void addsIdentityAndRecordsAddedChange() {
             LoginAccount account = persisted();
 
@@ -100,6 +120,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("拒绝重复的身份类型和标识")
         void rejectsDuplicateTypeAndIdentifier() {
             LoginAccount account = persistedWithPhone();
 
@@ -109,6 +131,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("拒绝绑定到不同分片的身份")
         void rejectsIdentityOnDifferentShard() {
             LoginAccount account = persisted();
 
@@ -119,9 +143,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(3)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("记录登录")
     class IdentityLogin {
 
         @Test
+        @Order(1)
+        @DisplayName("记录登录时间并标记身份为已修改")
         void recordLoginMarksIdentityDirty() {
             LoginAccount account = persisted();
 
@@ -132,6 +161,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("拒绝记录未知身份的登录")
         void recordLoginRejectsUnknownIdentity() {
             LoginAccount account = persisted();
 
@@ -141,9 +172,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(4)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("解绑登录身份")
     class UnbindIdentity {
 
         @Test
+        @Order(1)
+        @DisplayName("不能解绑最后一个身份")
         void lastIdentityCannotBeUnbound() {
             LoginAccount account = persisted();
 
@@ -154,6 +190,8 @@ class LoginAccountTest {
 
         /** 因子引用的身份不可能先于因子消失：解绑时必须连带移除引用它的因子，这是 enableFactor 不再检查身份的前提 */
         @Test
+        @Order(2)
+        @DisplayName("解绑身份时移除引用该身份的因子")
         void removesReferencingFactorsWhenUnbindingIdentity() {
             LoginAccount account = persistedWithPhone();
             account.addIdentityFactor(FACTOR_1, PHONE_ID, NOW);
@@ -171,6 +209,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("解绑本次新增的身份时抵消变更")
         void unbindingNewlyBoundIdentityCancelsOut() {
             LoginAccount account = persisted();
             account.bindIdentity(PHONE_ID, PHONE_IDENTITY_IDENTIFIER);
@@ -182,6 +222,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(4)
+        @DisplayName("拒绝解绑未知身份")
         void unknownIdentityIsRejected() {
             LoginAccount account = persistedWithPhone();
 
@@ -191,9 +233,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(5)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("身份关联的二次验证因子")
     class IdentityFactors {
 
         @Test
+        @Order(1)
+        @DisplayName("手机号身份创建后因子立即启用")
         void phoneIdentityFactorIsCreatedEnabled() {
             LoginAccount account = persistedWithPhone();
 
@@ -209,6 +256,8 @@ class LoginAccountTest {
 
         /** 创建即启用：变更集里只有一条新增，不会再多出一条"修改" */
         @Test
+        @Order(2)
+        @DisplayName("新建因子只记录为新增变更")
         void createdFactorIsRecordedAsSingleAddedChange() {
             LoginAccount account = persistedWithPhone();
 
@@ -219,6 +268,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("用户名身份不能用于创建身份因子")
         void usernameIdentityCannotBeUsedForIdentityFactor() {
             LoginAccount account = persisted();
 
@@ -229,6 +280,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(4)
+        @DisplayName("拒绝为未知身份创建因子")
         void rejectsUnknownIdentity() {
             LoginAccount account = persisted();
 
@@ -238,6 +291,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(5)
+        @DisplayName("同一身份不能有多个启用因子，停用后可以再次添加")
         void rejectsSecondActiveFactorOnSameIdentityButAllowsAfterDisable() {
             LoginAccount account = persistedWithPhone();
             account.addIdentityFactor(FACTOR_1, PHONE_ID, NOW);
@@ -250,6 +305,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(6)
+        @DisplayName("已停用的身份因子可以重新启用")
         void disabledIdentityFactorCanBeEnabledAgain() {
             LoginAccount account = persistedWithPhone();
             account.addIdentityFactor(FACTOR_1, PHONE_ID, NOW);
@@ -264,6 +321,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(7)
+        @DisplayName("身份解绑后其关联因子不可再用")
         void factorIsGoneAfterItsIdentityWasUnbound() {
             LoginAccount account = persistedWithPhone();
             account.addIdentityFactor(FACTOR_1, PHONE_ID, NOW);
@@ -277,9 +336,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(6)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("密钥型二次验证因子")
     class SecretFactors {
 
         @Test
+        @Order(1)
+        @DisplayName("添加待验证的 TOTP 因子")
         void addsTotpFactorPending() {
             LoginAccount account = persisted();
 
@@ -292,6 +356,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("短信和邮箱因子必须关联身份")
         void smsAndEmailMustUseIdentityFactor() {
             LoginAccount account = persisted();
 
@@ -300,6 +366,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("拒绝使用不同分片的因子 ID")
         void rejectsFactorIdOnDifferentShard() {
             LoginAccount account = persisted();
 
@@ -309,9 +377,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(7)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("二次验证因子生命周期")
     class FactorLifecycle {
 
         @Test
+        @Order(1)
+        @DisplayName("启用因子时更新状态并标记为已修改")
         void enableSetsStatusVerifiedAtAndMarksDirty() {
             LoginAccount account = persisted();
             account.addSecretFactor(FACTOR_1, MfaFactorType.TOTP, "s");
@@ -326,6 +399,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("重复启用已启用因子不产生变更")
         void enablingAlreadyEnabledFactorIsNotAChange() {
             LoginAccount account = persistedWithPhone();
             account.addIdentityFactor(FACTOR_1, PHONE_ID, NOW);
@@ -337,6 +412,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("只有启用的因子才要求二次验证")
         void requiresMfaOnlyCountsEnabledFactors() {
             LoginAccount account = persisted();
             account.addSecretFactor(FACTOR_1, MfaFactorType.TOTP, "s");
@@ -351,6 +428,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(4)
+        @DisplayName("重复停用已停用因子不产生变更")
         void disablingAlreadyDisabledFactorIsNotAChange() {
             LoginAccount account = persisted();
             account.addSecretFactor(FACTOR_1, MfaFactorType.TOTP, "s");
@@ -363,6 +442,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(5)
+        @DisplayName("记录因子使用时间并标记为已修改")
         void recordFactorUsedMarksDirty() {
             LoginAccount account = persisted();
             account.addSecretFactor(FACTOR_1, MfaFactorType.TOTP, "s");
@@ -375,6 +456,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(6)
+        @DisplayName("移除因子并记录删除变更")
         void removeFactorRecordsRemovedChange() {
             LoginAccount account = persisted();
             account.addSecretFactor(FACTOR_1, MfaFactorType.TOTP, "s");
@@ -387,6 +470,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(7)
+        @DisplayName("拒绝操作未知因子")
         void unknownFactorIsRejected() {
             LoginAccount account = persisted();
 
@@ -396,9 +481,14 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(8)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("注销账号")
     class Close {
 
         @Test
+        @Order(1)
+        @DisplayName("注销时移除所有因子和身份")
         void removesAllFactorsAndIdentities() {
             LoginAccount account = persistedWithPhone();
             account.addIdentityFactor(FACTOR_1, PHONE_ID, NOW);
@@ -416,6 +506,8 @@ class LoginAccountTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("注销从未保存的账号不产生变更")
         void closingNeverPersistedAccountLeavesNoChanges() {
             LoginAccount account = LoginAccount.open(USER, USERNAME_ID, USERNAME_IDENTITY_IDENTIFIER);
 
@@ -426,14 +518,21 @@ class LoginAccountTest {
     }
 
     @Nested
+    @Order(9)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("变更跟踪")
     class ChangeTracking {
 
         @Test
+        @Order(1)
+        @DisplayName("还原的账号没有待保存变更")
         void reconstitutedAccountHasNoChanges() {
             assertThat(persisted().hasChanges()).isFalse();
         }
 
         @Test
+        @Order(2)
+        @DisplayName("保存成功后清空所有变更集")
         void makeSavedEmptiesAllChangeSets() {
             LoginAccount account = persisted();
             account.bindIdentity(PHONE_ID, PHONE_IDENTITY_IDENTIFIER);

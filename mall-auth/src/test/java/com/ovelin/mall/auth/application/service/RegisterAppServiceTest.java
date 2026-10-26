@@ -18,9 +18,15 @@ import com.ovelin.mall.common.exception.global.InvalidArgumentException;
 import com.ovelin.mall.common.sharding.core.ov.ShardedId;
 import com.ovelin.mall.user.api.UserApi;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.ClassOrderer;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestClassOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -33,6 +39,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
+
+@TestClassOrder(ClassOrderer.OrderAnnotation.class)
+@DisplayName("注册应用服务单元测试")
 @ExtendWith(MockitoExtension.class)
 class RegisterAppServiceTest {
 
@@ -63,7 +72,6 @@ class RegisterAppServiceTest {
 
     @BeforeEach
     void setUp() {
-        // TODO: 换成你们测试里用 IdGenerator / ShardedId 构造的方式
         userId = ShardedId.fromId(1001L);
         identityId = ShardedId.fromId(1002L);
         factorId = ShardedId.fromId(1003L);
@@ -78,9 +86,14 @@ class RegisterAppServiceTest {
     // ---------- 正常流程 ----------
 
     @Nested
+    @Order(1)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("注册成功")
     class Success {
 
         @Test
+        @Order(1)
+        @DisplayName("用户名注册时保存账号、密码并创建用户")
         void username_with_password_saves_account_password_and_creates_user() {
             Instant before = Instant.now();
 
@@ -97,6 +110,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("先保存账号和密码，再创建用户")
         void saves_before_creating_user() {
             service.register(cmd("username", "alice", PASSWORD, null, "WEB", false, null));
 
@@ -107,6 +122,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("无需密码的身份注册不访问密码服务")
         void identity_without_password_does_not_touch_password_repository() {
             // 前提：EMAIL 不需要密码（needPassword()==false），按实际枚举调整
 
@@ -120,9 +137,14 @@ class RegisterAppServiceTest {
     // ---------- displayName ----------
 
     @Nested
-    class DisplayName {
+    @Order(2)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("生成用户显示名称")
+    class UserDisplayName {
 
         @Test
+        @Order(1)
+        @DisplayName("使用调用方提供的显示名称")
         void explicit_display_name_is_used_as_is() {
             service.register(cmd("username", "alice", PASSWORD, "Alice", "WEB", false, null));
 
@@ -130,6 +152,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("邮箱注册使用邮箱前缀作为显示名称")
         void email_uses_local_part() {
             service.register(cmd("email", "bob@example.com", null, null, "WEB", false, "12345"));
 
@@ -137,6 +161,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("手机号注册使用原始手机号生成显示名称")
         void phone_uses_raw_value() {
             service.register(cmd("phone", "13800138000", null, null, "SMS", false, "12345"));
 
@@ -147,9 +173,14 @@ class RegisterAppServiceTest {
     // ---------- Verification code ----------
 
     @Nested
+    @Order(3)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("验证码校验")
     class VerificationCode {
 
         @Test
+        @Order(1)
+        @DisplayName("用户名注册不校验验证码")
         void username_does_not_use_verification_code() {
             service.register(cmd("username", "alice", PASSWORD, null, "WEB", false, null));
 
@@ -158,6 +189,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("有效验证码允许手机号注册")
         void phone_with_valid_code_is_registered() {
             service.register(cmd("phone", "13800138000", null, null, "SMS", false, "123456"));
 
@@ -169,6 +202,8 @@ class RegisterAppServiceTest {
 
         /** id 是有成本的资源：验证码校验必须先于任何 id 的分配 */
         @Test
+        @Order(3)
+        @DisplayName("验证码校验通过后才分配 ID")
         void ids_are_generated_only_after_code_is_verified() {
             service.register(cmd("email", "bob@example.com", null, null, "WEB", false, "12345"));
 
@@ -181,9 +216,14 @@ class RegisterAppServiceTest {
     // ---------- MFA ----------
 
     @Nested
+    @Order(4)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("注册时启用多因素认证")
     class Mfa {
 
         @Test
+        @Order(1)
+        @DisplayName("启用多因素认证时为手机号添加已启用的短信因子")
         void phone_with_mfa_adds_enabled_sms_factor() {
             service.register(cmd("phone", "13800138000", null, null, "SMS", true, "123456"));
 
@@ -196,6 +236,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("启用多因素认证时为邮箱添加已启用的邮箱因子")
         void email_with_mfa_adds_enabled_email_factor() {
             service.register(cmd("email", "bob@example.com", null, null, "WEB", true, "12345"));
 
@@ -206,6 +248,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("未启用多因素认证时不添加因子")
         void without_mfa_no_factor_is_added() {
             service.register(cmd("phone", "13800138000", null, null, "SMS", false, "123456"));
 
@@ -215,6 +259,8 @@ class RegisterAppServiceTest {
 
         /** fail-fast：IdentityType.requireSupportsMfa() 在验证码、密码处理、id 分配之前触发 */
         @Test
+        @Order(4)
+        @DisplayName("用户名不支持多因素认证且在执行其他操作前拒绝")
         void username_with_mfa_is_rejected_before_anything_happens() {
             assertThatThrownBy(() -> service.register(cmd("username", "alice", PASSWORD, null, "WEB", true, null)))
                     .isInstanceOf(InvalidArgumentException.class);
@@ -227,10 +273,15 @@ class RegisterAppServiceTest {
     // ---------- 异常路径 ----------
 
     @Nested
+    @Order(5)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+    @DisplayName("注册失败")
     class Failure {
 
         /** Password.from 在验证码和 id 之前执行，失败时不能消耗它们，也不会走到加密 */
         @Test
+        @Order(1)
+        @DisplayName("缺少必需密码时提前失败且不校验验证码、不分配 ID 或加密")
         void password_required_but_null_fails_fast_before_code_ids_and_encoding() {
             assertThatThrownBy(() -> service.register(cmd("username", "alice", null, null, "WEB", false, null)))
                     .isInstanceOf(InvalidArgumentException.class);
@@ -240,6 +291,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(2)
+        @DisplayName("密码为空白时提前失败且不校验验证码、不分配 ID 或加密")
         void blank_password_fails_fast_before_code_ids_and_encoding() {
             assertThatThrownBy(() -> service.register(cmd("username", "alice", "   ", null, "WEB", false, null)))
                     .isInstanceOf(InvalidArgumentException.class);
@@ -249,6 +302,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(3)
+        @DisplayName("身份类型未知时不分配 ID")
         void unknown_identity_type_fails_before_any_id_is_generated() {
             assertThatThrownBy(() -> service.register(cmd("no_such_type", "x", null, null, "WEB", false, null)))
                     .isInstanceOf(RuntimeException.class); // 换成 IdentityType.fromCode 实际抛的异常
@@ -257,6 +312,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(4)
+        @DisplayName("缺少验证码时在分配 ID 前拒绝注册")
         void missing_code_is_rejected_before_ids_are_generated() {
             assertThatThrownBy(() -> service.register(cmd("email", "bob@example.com", null, null, "WEB", false, null)))
                     .isInstanceOf(VerificationFailedException.class);
@@ -267,6 +324,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(5)
+        @DisplayName("验证码为空白时在分配 ID 前拒绝注册")
         void blank_code_is_rejected_before_ids_are_generated() {
             assertThatThrownBy(() -> service.register(cmd("phone", "13800138000", null, null, "SMS", false, "   ")))
                     .isInstanceOf(VerificationFailedException.class);
@@ -277,6 +336,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(6)
+        @DisplayName("验证码错误时拒绝注册且不持久化数据")
         void wrong_code_is_rejected_and_persists_nothing() {
             when(verificationCodeVerifier.verify(any(), anyString())).thenReturn(false);
 
@@ -288,6 +349,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(7)
+        @DisplayName("账号保存失败时停止保存密码和创建用户")
         void account_save_failure_stops_password_and_user_creation() {
             doThrow(new IllegalStateException("duplicate identifier"))
                     .when(loginAccountRepository).save(any());
@@ -299,6 +362,8 @@ class RegisterAppServiceTest {
         }
 
         @Test
+        @Order(8)
+        @DisplayName("用户创建失败时向调用方传播异常")
         void create_user_failure_propagates() {
             doThrow(new IllegalStateException("user api down"))
                     .when(userApi).createUser(anyLong(), anyString(), anyString());
