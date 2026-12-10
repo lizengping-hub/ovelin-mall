@@ -35,7 +35,25 @@ services:
       timeout: 3s
       retries: 60
       start_period: 30s
+  redis:
+    image: redis:7-alpine
+    container_name: mall-redis-test
+    restart: unless-stopped
+    ports:
+      - "${EVOLIN_TEST_REDIS_PORT:-6379}:6379"
+    environment:
+      REDIS_PASSWORD: "${EVOLIN_TEST_REDIS_PASSWORD:-test-redis-password}"
+    command: [ "redis-server", "--requirepass", "${EVOLIN_TEST_REDIS_PASSWORD:-test-redis-password}" ]
+    volumes:
+      - mall-redis-test:/data
+    healthcheck:
+      test: [ "CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG" ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 volumes:
+  mall-redis-test:
+    name: mall-redis-test
   mall-mysql-instance-0-test:
     name: mall-mysql-instance-0-test
   mall-mysql-instance-1-test:

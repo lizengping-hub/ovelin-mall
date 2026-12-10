@@ -1,7 +1,6 @@
 package com.ovelin.mall.auth.application.service;
 
 import com.ovelin.mall.auth.domain.exception.AccountNotFoundException;
-import com.ovelin.mall.auth.domain.exception.PasswordFailedException;
 import com.ovelin.mall.auth.domain.model.aggregate.UserPassword;
 import com.ovelin.mall.auth.domain.repository.UserPasswordRepository;
 import com.ovelin.mall.common.sharding.core.ov.ShardedId;

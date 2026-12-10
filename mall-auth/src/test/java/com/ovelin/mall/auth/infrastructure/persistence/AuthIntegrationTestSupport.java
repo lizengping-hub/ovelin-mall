@@ -7,6 +7,8 @@ import com.ovelin.mall.id.generator.api.IdGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
@@ -21,6 +23,9 @@ public abstract class AuthIntegrationTestSupport {
     protected JdbcTemplate jdbcTemplate;
 
     @Autowired
+    protected StringRedisTemplate redisTemplate;
+
+    @Autowired
     protected IdGenerator idGenerator;
 
     @BeforeEach
@@ -28,6 +33,13 @@ public abstract class AuthIntegrationTestSupport {
         for (String table : TABLES) {
             jdbcTemplate.update("delete from " + table);
         }
+    }
+    @BeforeEach
+    void cleanRedis() {
+        redisTemplate.execute((RedisCallback<Void>) conn -> {
+            conn.serverCommands().flushDb();
+            return null;
+        });
     }
     /** 生成落在指定分片的 id，保证走分片路由时能解码出分片 */
     protected ShardedId newId(String businessType) {

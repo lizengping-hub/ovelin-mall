@@ -1,6 +1,12 @@
 spring:
   application:
     name: mall-user
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: test-redis-password
+      database: 0
 ovelin:
   id-generator:
     allocation-size: 1000
@@ -20,6 +26,7 @@ logging:
       max-file-size: 10MB
       max-history: 30
       total-size-cap: 500MB
+
 
 management:
   endpoints:

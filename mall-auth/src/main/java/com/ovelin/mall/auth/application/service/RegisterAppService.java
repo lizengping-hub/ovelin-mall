@@ -21,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Clock;
 import java.time.Instant;
+
 
 @Service
 @RequiredArgsConstructor
@@ -32,7 +32,7 @@ public class RegisterAppService {
     private final LoginAccountRepository loginAccountRepository;
     private final UserPasswordRepository userPasswordRepository;
     private final UserApi userApi;
-    private final VerificationCodeVerifier verificationCodeVerifier;
+    private final VerificationCodeVerifier codeVerifier;
     private final TransactionTemplate transactionTemplate;
 
     public void register(RegisterCommand command) {
@@ -43,10 +43,10 @@ public class RegisterAppService {
             identityType.requireSupportsMfa();
         }
         IdentityIdentifier identifier = IdentifierAssembler.toIdentityIdentifier(identityType, command.identifier());
-        Password password = createPasswordIfNeeded(command, identityType);
+        Password password = createPasswordIfNeeded(identityType, command.password());
 
         // 外部调用，放在事务外
-        verifyCodeIfNeeded(identityType, identifier, command.verifyCode());
+        verifyCodeIfNeeded(identifier, command.verifyCode(), codeVerifier);
 
 
         ShardedId userId = authIdFactory.newUserId(identifier);
@@ -56,7 +56,7 @@ public class RegisterAppService {
         if (command.addMfaFactor()) {
             account.addIdentityFactor(authIdFactory.newFactorId(userId), identityId, Instant.now());
         }
-        UserPassword userPassword = createUserPasswordIfNeeded(userId, password);
+        UserPassword userPassword = createUserPasswordIfNeeded(userId, password, passwordEncoder);
 
 
         String displayName = resolveDisplayName(command, identifier, userId);
@@ -76,21 +76,22 @@ public class RegisterAppService {
         userApi.createUser(account.getUserId().value(), displayName, registerSource);
     }
 
-    private static @Nullable Password createPasswordIfNeeded(RegisterCommand command, IdentityType identityType) {
+    public static @Nullable Password createPasswordIfNeeded(IdentityType identityType, String rwaPassword) {
         if (identityType.needPassword()){
-            return Password.from(command.password());
+            return Password.from(rwaPassword);
         }
         return null;
     }
 
-    private UserPassword createUserPasswordIfNeeded(ShardedId userId, Password password){
+    public static UserPassword createUserPasswordIfNeeded(ShardedId userId, Password password, OvelinPasswordEncoder passwordEncoder){
         if (password != null){
             return UserPassword.create(userId, passwordEncoder.encode(password), Instant.now());
         }
         return null;
     }
-    private void verifyCodeIfNeeded(IdentityType type, IdentityIdentifier identifier, String code) {
-        if (!type.needVerifyCode()) {
+
+    public static void verifyCodeIfNeeded(IdentityIdentifier identifier, String code, VerificationCodeVerifier verificationCodeVerifier) {
+        if (!identifier.type().needVerifyCode()) {
             return;
         }
         if (code == null || code.isBlank() || !verificationCodeVerifier.verify(identifier, code)) {
@@ -98,8 +99,7 @@ public class RegisterAppService {
         }
     }
 
-
-    private String resolveDisplayName(RegisterCommand command, IdentityIdentifier identifier, ShardedId userId) {
+    private static String resolveDisplayName(RegisterCommand command, IdentityIdentifier identifier, ShardedId userId) {
         return command.displayName() != null ?
                 command.displayName()
                 : switch (identifier.type()) {
